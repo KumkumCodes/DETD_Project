@@ -15,6 +15,7 @@ from .fake_seed import seed_if_empty
 from .learner import (
     auto_decision,
     active_hours_chart,
+    raw_frequency_chart,
     intensity_timeline,
     usage_pattern,
     peak_time_text,
@@ -28,6 +29,7 @@ __all__ = [
     "seed_if_empty",
     "auto_decision",
     "active_hours_chart",
+    "raw_frequency_chart",
     "intensity_timeline",
     "usage_pattern",
     "peak_time_text",

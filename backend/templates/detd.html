@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,204 +11,207 @@
 
     <!-- Chart.js (MUST load before mosquito.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
-   
+
 </head>
 
 <body>
-<div class="dashboard-container">
+    <div class="dashboard-container">
 
-    <!-- ================= HEADER ================= -->
-    <header class="dashboard-header">
-        <div class="header-content">
-            <div class="header-left">
-                <div class="logo-icon">
-                    <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-                        <circle cx="20" cy="20" r="18" stroke="#4CAF50" stroke-width="2"/>
-                        <path d="M20 10 L20 30 M10 20 L30 20"
-                              stroke="#4CAF50" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
+        <!-- ================= HEADER ================= -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <div class="header-left">
+                    <div class="logo-icon">
+                        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                            <circle cx="20" cy="20" r="18" stroke="#4CAF50" stroke-width="2" />
+                            <path d="M20 10 L20 30 M10 20 L30 20" stroke="#4CAF50" stroke-width="2"
+                                stroke-linecap="round" />
+                        </svg>
+                    </div>
+                    <div class="header-text">
+                        <h1>Smart Mosquito Repellent System</h1>
+                        <p>ML-Powered Activity Monitoring Dashboard</p>
+                    </div>
                 </div>
-                <div class="header-text">
-		    <h1>Smart Mosquito Repellent System</h1>
-                    <p>ML-Powered Activity Monitoring Dashboard</p>
-                </div>
-            </div>
-            <!-- RIGHT SIDE: connection + logout -->
-   	    <div style="display:flex; align-items:center; gap:14px;">
-              <div class="connection-status" id="connectionStatus">
-                <span class="status-indicator"></span>
-                <span class="status-text">Connecting...</span>
-              </div>
-
-              <a href="/logout" style="color:#fff; text-decoration:none; font-weight:600;">
-                Logout
-              </a>
-            </div>
-
-            <div class="connection-status" id="connectionStatus">
-                <span class="status-indicator"></span>
-                <span class="status-text">Connecting...</span>
-            </div>
-        </div>
-    </header>
-
-    <!-- ================= MAIN ================= -->
-    <main class="dashboard-main">
-
-        <!-- ===== STATUS CARDS ===== -->
-        <div class="cards-row">
-            <div class="status-card">
-                <div class="card-icon mode-icon">🧠</div>
-                <div class="card-content">
-                    <h3>Operating Mode</h3>
-                    <p class="card-value" id="operatingMode">--</p>
-                </div>
-            </div>
-
-            <div class="status-card">
-                <div class="card-icon source-icon">📡</div>
-                <div class="card-content">
-                    <h3>Data Source</h3>
-                    <p class="card-value" id="dataSource">--</p>
-                </div>
-            </div>
-
-            <div class="status-card">
-                <div class="card-icon time-icon">⏰</div>
-                <div class="card-content">
-                    <h3>Peak Activity Time</h3>
-                    <p class="card-value" id="peakTime">--</p>
-                </div>
-            </div>
-        </div>
-	<!-- ===== MANUAL RELAY CONTROL ===== -->
-	  <!-- ===== CONTROL PANEL ===== -->
-	<div class="summary-section">
-    	    <div class="summary-card">
-                <div class="summary-icon">🎛️</div>
-                <div class="summary-content">
-            	    <h4>Control Mode</h4>
-
-           	    <!-- Mode Toggle -->
-           	    <div style="margin: 10px 0;">
-               	        <button onclick="setMode('AUTO')" style="margin-right:10px;">
-                            AUTO
-                        </button>
-                        <button onclick="setMode('MANUAL')">
-                            MANUAL
-                        </button>
+                <!-- RIGHT SIDE: connection + logout -->
+                <div style="display:flex; align-items:center; gap:14px;">
+                    <div class="connection-status" id="connectionStatus">
+                        <span class="status-indicator"></span>
+                        <span class="status-text">Connecting...</span>
                     </div>
 
-                    <p>
-                         Current Mode:
-                        <strong id="currentMode">--</strong>
-                    </p>
-
-            	    <hr style="margin: 12px 0; opacity: 0.3;">
-
-                    <!-- Manual Relay Control -->
-                    <h4>Manual Relay Control</h4>
-
-                    <div style="margin-top:10px;">
-                        <button onclick="setRelay('ON')" style="margin-right:10px;">
-                            ON
-                       </button>
-                       <button onclick="setRelay('OFF')">
-                           OFF
-                       </button>
-                   </div>
-
-                   <p style="margin-top:10px;">
-                       Relay Status:
-                       <strong id="relayStatus">--</strong>
-                   </p>
-               </div>
-           </div>
-       </div>
-      <!-- ===== CHART ROW 1 ===== -->
-        <div class="charts-row">
-            <div class="chart-card">
-               <div class="chart-header">
-  		 <h3>Learned Mosquito-Active Hours</h3>
- 		 <span class="chart-subtitle" id="activeHoursSubtitle">
-    		   Usage Frequency (Historical)
- 		 </span>
-		 <div class="chart-container">
- 	           <canvas id="activeHoursChart"></canvas>
-                 </div>
-
-
-  		<!-- Dropdown (ADD HERE) -->
- 	        <div style="margin-top:10px;">
-		     <select id="activeHoursMode">
-     	            <option value="usage" selected>Usage Frequency</option>
-                    <option value="learned">Learned Probability</option>
-                   </select>
-                 </div>
-               </div>
-
-            <div class="chart-card">
-                <div class="chart-header">
-                    <h3>Mosquito Intensity Timeline</h3>
-                    <span class="chart-subtitle">Real-time Activity Levels</span>
+                    <a href="/logout" style="color:#fff; text-decoration:none; font-weight:600;">
+                        Logout
+                    </a>
                 </div>
-                <div class="chart-container">
-                    <canvas id="intensityChart"></canvas>
+
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-indicator"></span>
+                    <span class="status-text">Connecting...</span>
                 </div>
             </div>
-        </div>
+        </header>
 
-        <!-- ===== CHART ROW 2 ===== -->
-        <div class="charts-row">
-            <div class="chart-card full-width">
-                <div class="chart-header">
-                    <h3>Daily Device Usage Pattern</h3>
-                    <span class="chart-subtitle">24-Hour Operating Schedule</span>
-                </div>
-                <div class="chart-container">
-                    <canvas id="usagePatternChart"></canvas>
-                </div>
-            </div>
-        </div>
+        <!-- ================= MAIN ================= -->
+        <main class="dashboard-main">
 
-        <!-- ===== SUMMARY ===== -->
-        <div class="summary-section">
-            <div class="summary-card">
-                <div class="summary-icon">📊</div>
-                <div class="summary-content">
-                    <h4>Average Intensity</h4>
-                    <p class="summary-value" id="avgIntensity">--</p>
+            <!-- ===== STATUS CARDS ===== -->
+            <div class="cards-row">
+                <div class="status-card">
+                    <div class="card-icon mode-icon">🧠</div>
+                    <div class="card-content">
+                        <h3>Operating Mode</h3>
+                        <p class="card-value" id="operatingMode">--</p>
+                    </div>
                 </div>
-            </div>
 
-            <div class="summary-card">
-	        <div class="summary-icon">⏱️</div>
-                <div class="summary-content">
-                    <h4>Total ON Duration</h4>
-                    <p class="summary-value" id="totalDuration">--</p>
+                <div class="status-card">
+                    <div class="card-icon source-icon">📡</div>
+                    <div class="card-content">
+                        <h3>Data Source</h3>
+                        <p class="card-value" id="dataSource">--</p>
+                    </div>
                 </div>
-            </div>
 
-            <div class="summary-card">
-                <div class="summary-icon">🔄</div>
-                <div class="summary-content">
-                    <h4>Last Updated</h4>
-                    <p class="summary-value" id="lastUpdate">--</p>
+                <div class="status-card">
+                    <div class="card-icon time-icon">⏰</div>
+                    <div class="card-content">
+                        <h3>Peak Activity Time</h3>
+                        <p class="card-value" id="peakTime">--</p>
+                    </div>
                 </div>
             </div>
-        </div>
+            <!-- ===== MANUAL RELAY CONTROL ===== -->
+            <!-- ===== CONTROL PANEL ===== -->
+            <div class="summary-section">
+                <div class="summary-card">
+                    <div class="summary-icon">🎛️</div>
+                    <div class="summary-content">
+                        <h4>Control Mode</h4>
 
-    </main>
+                        <!-- Mode Toggle -->
+                        <div style="margin: 10px 0;">
+                            <button onclick="setMode('AUTO')" style="margin-right:10px;">
+                                AUTO
+                            </button>
+                            <button onclick="setMode('MANUAL')">
+                                MANUAL
+                            </button>
+                        </div>
 
-    <!-- ================= FOOTER ================= -->
-    <footer class="dashboard-footer">
-        <p>Smart Mosquito Repellent System v1.0 | Auto refresh every 30 seconds</p>
-    </footer>
-</div>
+                        <p>
+                            Current Mode:
+                            <strong id="currentMode">--</strong>
+                        </p>
 
-<!-- Flask static JS -->
-<script src="{{ url_for('static', filename='mosquito.js') }}"></script>
+                        <hr style="margin: 12px 0; opacity: 0.3;">
+
+                        <!-- Manual Relay Control -->
+                        <h4>Manual Relay Control</h4>
+
+                        <div style="margin-top:10px;">
+                            <button onclick="setRelay('ON')" style="margin-right:10px;">
+                                ON
+                            </button>
+                            <button onclick="setRelay('OFF')">
+                                OFF
+                            </button>
+                        </div>
+
+                        <p style="margin-top:10px;">
+                            Relay Status:
+                            <strong id="relayStatus">--</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <!-- ===== CHART ROW 1 ===== -->
+            <div class="charts-row">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3>Learned Mosquito-Active Hours</h3>
+                        <span class="chart-subtitle" id="activeHoursSubtitle">
+                            Usage Frequency (Historical)
+                        </span>
+                        <div class="chart-container">
+                            <canvas id="activeHoursChart"></canvas>
+                        </div>
+
+
+                        <!-- Dropdown (ADD HERE) -->
+                        <div style="margin-top:10px;">
+                            <select id="activeHoursMode">
+                                <option value="usage" selected>Usage Frequency</option>
+                                <option value="learned">Learned Probability</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3>Mosquito Intensity Timeline</h3>
+                            <span class="chart-subtitle">Real-time Activity Levels</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="intensityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== CHART ROW 2 ===== -->
+                <div class="charts-row">
+                    <div class="chart-card full-width">
+                        <div class="chart-header">
+                            <h3>Daily Device Usage Pattern</h3>
+                            <span class="chart-subtitle">24-Hour Operating Schedule</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="usagePatternChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== SUMMARY ===== -->
+                <div class="summary-section">
+                    <div class="summary-card">
+                        <div class="summary-icon">📊</div>
+                        <div class="summary-content">
+                            <h4>Average Intensity</h4>
+                            <p class="summary-value" id="avgIntensity">--</p>
+                        </div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-icon">⏱️</div>
+                        <div class="summary-content">
+                            <h4>Total ON Duration</h4>
+                            <p class="summary-value" id="totalDuration">--</p>
+                        </div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-icon">🔄</div>
+                        <div class="summary-content">
+                            <h4>Last Updated</h4>
+                            <p class="summary-value" id="lastUpdate">--</p>
+                            <a href="/insights"
+                                style="display: inline-block; margin-top: 10px; color: var(--primary-color); text-decoration: none; font-weight: 600; font-size: 14px;">View
+                                ML Insights →</a>
+                        </div>
+                    </div>
+                </div>
+
+        </main>
+
+        <!-- ================= FOOTER ================= -->
+        <footer class="dashboard-footer">
+            <p>Smart Mosquito Repellent System v1.0 | Auto refresh every 30 seconds</p>
+        </footer>
+    </div>
+
+    <!-- Flask static JS -->
+    <script src="{{ url_for('static', filename='mosquito.js') }}"></script>
 
 </body>
+
 </html>
-         

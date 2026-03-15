@@ -1,38 +1,42 @@
-from flask import Flask, jsonify, request, render_template,session,redirect,url_for,send_from_directory,abort
+from flask import Flask, jsonify, request, render_template, session, redirect, url_for, send_from_directory
 from datetime import datetime
-from werkzeug.security import generate_password_hash,check_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 import random
-from ml.storage import init_db, _connect,log_event, update_hourly,get_user_state,set_user_mode,set_user_relay
-from ml.fake_seed import seed_if_empty
-from ml.learner import auto_decision, active_hours_chart, intensity_timeline, usage_pattern, peak_time_text
+import os
+
+from ml.storage import init_db, _connect, log_event, update_hourly, get_user_state, set_user_mode, set_user_relay
+from ml.fake_seed import seed_if_empty, seed_for_user
+from ml.learner import (
+    auto_decision, 
+    active_hours_chart, 
+    raw_frequency_chart,
+    intensity_timeline, 
+    usage_pattern, 
+    peak_time_text,
+    get_learning_summary,
+    record_feedback
+)
 
 app = Flask(__name__)
-app.secret_key= "CHANGE_THIS_SECRET_IN_PRODUCTION"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "CHANGE_THIS_SECRET_IN_PRODUCTION")
 
-#Init DB +seed
+# Initialize DB on startup
 init_db()
-seed_if_empty()
 
-#Auth helpers
+# Auth helpers
 def require_login():
     return "user_id" in session
 
 def current_user_id():
     return session.get("user_id")
 
-
 # -------------------------
 # Pages
 # -------------------------
 
-
-
 @app.route("/favicon.ico")
 def favicon():
     return send_from_directory(app.static_folder, "favicon.ico")
-
-
-
 
 @app.route("/")
 def home():
@@ -58,11 +62,13 @@ def login():
 
         session["user_id"] = user["id"]
         session["username"] = user["username"]
+        
+        # Seed demo data for this user on first login if empty
+        seed_if_empty(user["id"])
+        
         return redirect("/dashboard")
 
     return render_template("login.html")
-
-
 
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
@@ -86,6 +92,10 @@ def signup():
             user_id = cur.lastrowid
             conn.execute("INSERT OR IGNORE INTO user_state (user_id, mode, relay) VALUES (?, 'AUTO', 'OFF')", (user_id,))
             conn.commit()
+            
+            # Seed demo data immediately so the dashboard looks good
+            seed_for_user(user_id)
+            
         except Exception:
             conn.close()
             return render_template("signup.html", error="Username or email already exists")
@@ -94,7 +104,6 @@ def signup():
         return render_template("login.html", success="Account created! Please login.")
 
     return render_template("signup.html")
-
 
 @app.route("/logout")
 def logout():
@@ -107,114 +116,62 @@ def dashboard_page():
         return redirect("/login")
     return render_template("detd.html")
 
-# -----------------------------------------
-# Default boot state:
-# AUTO = default (works without human)
-# relay OFF = safe startup state
-# -----------------------------------------
-system_state = {
-    "mode": "AUTO",     # AUTO or MANUAL
-    "relay": "OFF",     # ON/OFF
-    "dataSource": "Learned Pattern (seed + user feedback)" #shown on UI
-}
-def demo_active_hours():
-    # ML learned probability (looks realistic)
-    labels = [f"{h:02d}:00" for h in range(24)]
-    values = [
-        0.1, 0.1, 0.1, 0.2, 0.4,
-        0.7, 0.9, 0.8, 0.4, 0.2,
-        0.1, 0.1, 0.1, 0.1, 0.2,
-        0.4, 0.6, 0.85, 0.95, 0.9,
-        0.6, 0.3, 0.2, 0.1
-    ]
-    return {"labels": labels, "values": values}
-
- 
-
-def demo_intensity_timeline():
-    labels = []
-    values = []
-    now = datetime.now()
-    # last 12 points, 5-min interval
-    for i in range(12):
-        t = now.timestamp() - (11- i) * 5 * 60
-        dt = datetime.fromtimestamp(t)
-        labels.append(dt.strftime("%I:%M %p"))
-        values.append(random.randint(60, 90))
-    return {"labels": labels, "values": values}
-
-def demo_usage_pattern():
-    labels = [f"{i:02d}:00" for i in range(24)]
-    values = [1 if (6 <= h <= 8 or 18 <= h <= 21) else 0 for h in range(24)]
-    return {"labels": labels, "values": values} 
-
-def demo_peak_time_text():
-    return "05:30 - 07:00 & 19:00 - 20:00"
-
-def auto_decision_demo():
-    """AUTO mode me relay ka decision (demo logic). Later replace with ML decision."""
-    hour = datetime.now().hour
-    if (5 <= hour <= 8) or (18 <= hour <= 21):
-        return "ON"
-    return "OFF"
-
-
-#  Version-safe init (no before_first_request)
-def bootstrap():
-    init_db()
-    seed_if_empty()
-
-bootstrap()
-
-
+@app.route("/insights")
+def insights_page():
+    if not require_login():
+        return redirect("/login")
+    return render_template("insights.html")
 
 # -------------------------------------------------------
 # Dashboard API:
-# - AUTO: relay decided by learned pattern
-# - MANUAL: relay remains whatever user last set
+# - Uses real ML learner data
 # -------------------------------------------------------
 @app.route("/api/dashboard", methods=["GET"])
 def dashboard():
-    print("Headers:",dict(request.headers))
-    print("Cookies:",request.cookies)
     if not require_login():
-        return jsonify({"success": False, "error":"Not logged in"}),401
+        return jsonify({"success": False, "error": "Not logged in"}), 401
     
     user_id = session["user_id"]
     st = get_user_state(user_id)
 
-
-
-    if system_state["mode"] == "AUTO":
-        relay= auto_decision_demo()
-        system_state["relay"] = relay
-        set_user_relay(user_id , relay)
-
-    usage = demo_usage_pattern()
-    total_on_hours = sum(1 for v in usage["values"] if v==1)
+    # AUTO mode decision from ML
+    relay = st["relay"]
+    if st["mode"] == "AUTO":
+        relay = auto_decision(user_id)
+        if relay != st["relay"]:
+            set_user_relay(user_id, relay)
 
     payload = {
-        "operatingMode": system_state["mode"],
-        "relayStatus": system_state["relay"],
-        "dataSource": system_state["dataSource"],
+        "operatingMode": st["mode"],
+        "relayStatus": relay,
+        "dataSource": "ML Pattern (Beta-Binomial)",
 
-        "activeHours": demo_active_hours(),
-        "intensityTimeline": demo_intensity_timeline(),
-        "usagePattern": demo_usage_pattern(),
+        "activeHours": active_hours_chart(user_id),
+        "usageFrequency": raw_frequency_chart(user_id),
+        "intensityTimeline": intensity_timeline(user_id),
+        "usagePattern": usage_pattern(user_id),
 
         "summary": {
-            "peakTime": demo_peak_time_text(),
-            "avgIntensity": 70,
-            "totalDuration": "4 hrs/day"
+            "peakTime": peak_time_text(user_id),
+            "avgIntensity": get_learning_summary(user_id)["avgIntensity"],
+            "totalDuration": f"{sum(usage_pattern(user_id)['values'])} hrs/day"
         },
 
-        #  IMPORTANT: timestamp string only (JSON safe)
         "timestamp": datetime.now().isoformat()
     }
 
     return jsonify(payload)
 
-ESP_API_KEY = "mysecret123"   # change this
+@app.route("/api/insights", methods=["GET"])
+def api_insights():
+    if not require_login():
+        return jsonify({"success": False, "error": "Not logged in"}), 401
+    
+    user_id = session["user_id"]
+    return jsonify(get_learning_summary(user_id))
+
+# ESP Auth
+ESP_API_KEY = "mysecret123"
 
 def esp_auth_ok():
     return request.headers.get("X-ESP-KEY") == ESP_API_KEY
@@ -224,36 +181,30 @@ def esp_dashboard():
     if not esp_auth_ok():
         return jsonify({"success": False, "error": "Unauthorized"}), 401
 
-    # If you want ESP to also run AUTO logic:
-    if system_state["mode"] == "AUTO":
-        relay = auto_decision_demo()
-        system_state["relay"] = relay
+    # For ESP, we only return global/latest state
+    # In a real multi-user system, ESP would belong to a specific user_id
+    # For now, we assume user_id=1 for the demo ESP
+    user_id = 1
+    st = get_user_state(user_id)
+    
+    relay = st["relay"]
+    if st["mode"] == "AUTO":
+        relay = auto_decision(user_id)
 
-    # Return only what ESP needs (keep it small)
     return jsonify({
         "success": True,
-        "operatingMode": system_state["mode"],
-        "relayStatus": system_state["relay"],
+        "operatingMode": st["mode"],
+        "relayStatus": relay,
         "timestamp": datetime.now().isoformat()
     })
 
-
-
-
-
-
-
-
-
-
-
 # -------------------------------------------------------
-# Mode control from website
+# Control API
 # -------------------------------------------------------
 @app.route("/api/mode", methods=["POST"])
 def set_mode():
     if not require_login():
-        return jsonify({"success": False , "error": "Not logged in"}),401
+        return jsonify({"success": False, "error": "Not logged in"}), 401
 
     data = request.get_json(force=True)
     mode = (data.get("mode") or "").upper()
@@ -261,19 +212,17 @@ def set_mode():
     if mode not in ["AUTO", "MANUAL"]:
         return jsonify({"error": "Invalid mode"}), 400
 
+    user_id = session["user_id"]
+    set_user_mode(user_id, mode)
+    log_event("SYSTEM", "MODE", f"User set mode {mode}", user_id=user_id)
+    
+    relay = get_user_state(user_id)["relay"]
+    if mode == "AUTO":
+        relay = auto_decision(user_id)
+        set_user_relay(user_id, relay)
 
-    set_user_mode(session["user_id"],mode)
-    log_event("SYSTEM","MODE",f"user set mode{mode}",user_id= session["user_id"])
-    system_state["mode"] = mode
-    #if switched to auto, immediately compute relay
-    if system_state["mode"]=="AUTO":
-        system_state["relay"] = auto_decision_demo()
+    return jsonify({"success": True, "mode": mode, "relay": relay})
 
-    return jsonify({"success": True, "mode": system_state["mode"],"relay": system_state["relay"]})
-
-# -------------------------------------------------------
-# Manual relay control (MANUAL only)
-# -------------------------------------------------------
 @app.route("/api/relay", methods=["POST"])
 def relay_control():
     if not require_login():
@@ -282,22 +231,24 @@ def relay_control():
     user_id = session["user_id"]
     st = get_user_state(user_id)
     data = request.get_json(force=True)
-    state = (data.get("state") or data.get("status")or "").upper()
+    state = (data.get("state") or data.get("status") or "").upper()
 
     if state not in ["ON", "OFF"]:
-        return jsonify({"success": False, "error": "Invalid relay state it must be ON or OFF"}), 400
+        return jsonify({"success": False, "error": "Invalid relay state"}), 400
 
-    if system_state["mode"] != "MANUAL":
-        return jsonify({"error": "Relay control allowed only in MANUAL mode"}), 403
+    if st["mode"] != "MANUAL":
+        return jsonify({"error": "Control allowed only in MANUAL mode"}), 403
+
     set_user_relay(user_id, state)
-
-    #learning signal
-    hour= datetime.now().hour
-    update_hourly(session["user_id"],hour , state)
-    log_event("MANUAL",state, f"user set relay {state} at hour {hour}")
-    system_state["relay"] = state
-    return jsonify({"success": True, "relayStatus":system_state["relay"],"mode": system_state["mode"]})
+    
+    # LEARNING SIGNAL: Record manual interaction
+    hour = datetime.now().hour
+    record_feedback(user_id, hour, state)
+    log_event("MANUAL", state, f"User manual set {state}", user_id=user_id)
+    
+    return jsonify({"success": True, "relayStatus": state, "mode": st["mode"]})
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
+
 

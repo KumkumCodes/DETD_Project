@@ -82,26 +82,28 @@ void pollServer() {
   // Example: {"relayStatus":1, "operatingMode":"AUTO"}
 
 
-  const char* relayStatus = doc["relayStatus"];
   const char* mode = doc["operatingMode"];
-   // Try int first app.py
-   
-  int relayVal = doc["relayStatus"] | -1;
+  int relayVal = -1;
 
-  // If it's actually "ON"/"OFF" string, convert it
-  if (relayVal == -1 && doc["relayStatus"].is<const char*>()) {
+  // Handle relayStatus as string ("ON"/"OFF") or int (1/0)
+  if (doc["relayStatus"].is<const char*>()) {
     const char* relayStr = doc["relayStatus"];
     relayVal = (relayStr && strcmp(relayStr, "ON") == 0) ? 1 : 0;
+  } else if (doc["relayStatus"].is<int>()) {
+    relayVal = doc["relayStatus"].as<int>();
   }
 
   if (relayVal == 1) {
-    digitalWrite(RELAY_PIN, LOW);   // many relay modules are active-LOW
+    digitalWrite(RELAY_PIN, LOW);   // Active-LOW relay
   } else if (relayVal == 0) {
     digitalWrite(RELAY_PIN, HIGH);
   } else {
-    Serial.println("relayStatus missing/invalid");
+    Serial.println("relayStatus missing or invalid format");
     return;
   }
+
+  // Small delay to let relay settle
+  delay(50);
 
   Serial.print("Mode=");
   Serial.print(mode ? mode : "?");
